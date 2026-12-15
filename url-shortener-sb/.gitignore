@@ -33,4 +33,4 @@ build/
 .vscode/
 
 ### Local Secrets ###
-application-local.properties
+application-local.yml

@@ -1,15 +1,24 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import TextField from './TextField';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/api';
 import toast from 'react-hot-toast';
 import { useStoreContext } from '../contextApi/ContextApi';
+import GoogleAuthButton from './GoogleAuthButton';
 
 const LoginPage = () => {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [loader, setLoader] = useState(false);
     const { setToken } = useStoreContext();
+
+    useEffect(() => {
+        if (searchParams.get("error")) {
+            toast.error("Google login failed. Please try again.", { id: "oauth2-login-error" });
+            setSearchParams({}, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
 
     const {
         register,
@@ -88,6 +97,8 @@ const LoginPage = () => {
                 className='bg-customRed font-semibold text-white  bg-custom-gradient w-full py-2 hover:text-slate-400 transition-colors duration-100 rounded-sm my-3'>
                 {loader ? "Loading..." : "Login"}
             </button>
+
+            <GoogleAuthButton />
 
             <p className='text-center text-sm text-slate-700 mt-6'>
                 Don't have an account? 

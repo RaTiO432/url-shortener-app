@@ -10,6 +10,7 @@ import LoginPage from "./components/LoginPage";
 import DashboardLayout from "./components/Dashboard/DashboardLayout";
 import PrivateRoute from "./PrivateRoute";
 import ErrorPage from "./components/ErrorPage";
+import OAuth2RedirectHandler from "./components/OAuth2RedirectHandler";
 
 // <PrivateRoute publicPage={true}>
 //      <RegisterPage />
@@ -29,6 +30,7 @@ const AppRouter = () => {
 
           <Route path="/register" element={<PrivateRoute publicPage={true}><RegisterPage /></PrivateRoute>} />
           <Route path="/login" element={<PrivateRoute publicPage={true}><LoginPage /></PrivateRoute>} />
+          <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
           
           <Route path="/dashboard" element={ <PrivateRoute publicPage={false}><DashboardLayout /></PrivateRoute>} />
           <Route path="/error" element={ <ErrorPage />} />

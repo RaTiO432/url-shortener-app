@@ -4,6 +4,7 @@ import TextField from './TextField';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/api';
 import toast from 'react-hot-toast';
+import GoogleAuthButton from './GoogleAuthButton';
 
 const RegisterPage = () => {
     const navigate = useNavigate();
@@ -94,6 +95,8 @@ const RegisterPage = () => {
                 className='bg-customRed font-semibold text-white  bg-custom-gradient w-full py-2 hover:text-slate-400 transition-colors duration-100 rounded-sm my-3'>
                 {loader ? "Loading..." : "Register"}
             </button>
+
+            <GoogleAuthButton />
 
             <p className='text-center text-sm text-slate-700 mt-6'>
                 Already have an account? 

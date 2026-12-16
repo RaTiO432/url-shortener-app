@@ -19,7 +19,11 @@ const DashboardLayout = () => {
 
     const {isLoading, data: myShortenUrls, refetch } = useFetchMyShortUrls(token, onError)
     
-    const {isLoading: loader, data: totalClicks} = useFetchTotalClicks(token, onError)
+    const {isLoading: loader, data: totalClicks, refetch: refetchTotalClicks} = useFetchTotalClicks(token, onError)
+
+    const refreshDashboard = async () => {
+      await Promise.all([refetch(), refetchTotalClicks()]);
+    };
 
     function onError() {
       navigate("/error");
@@ -64,7 +68,7 @@ const DashboardLayout = () => {
                   </div>
               </div>
               ) : (
-                  <ShortenUrlList data={myShortenUrls} />
+                  <ShortenUrlList data={myShortenUrls} refetch={refreshDashboard} />
               )}
             </div>
         </div>

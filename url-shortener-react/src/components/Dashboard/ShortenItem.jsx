@@ -4,19 +4,21 @@ import CopyToClipboard from 'react-copy-to-clipboard';
 import { FaExternalLinkAlt, FaRegCalendarAlt } from 'react-icons/fa';
 import { IoCopy } from 'react-icons/io5';
 import { LiaCheckSolid } from 'react-icons/lia';
-import { MdAnalytics, MdOutlineAdsClick } from 'react-icons/md';
+import { MdAnalytics, MdDelete, MdOutlineAdsClick } from 'react-icons/md';
 import api from '../../api/api';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStoreContext } from '../../contextApi/ContextApi';
 import { Hourglass } from 'react-loader-spinner';
 import Graph from './Graph';
+import toast from 'react-hot-toast';
 
-const ShortenItem = ({ originalUrl, shortUrl, clickCount, createdDate }) => {
+const ShortenItem = ({ id, originalUrl, shortUrl, clickCount, createdDate, refetch }) => {
     const { token } = useStoreContext();
     const navigate = useNavigate();
     const [isCopied, setIsCopied] = useState(false);
     const [analyticToggle, setAnalyticToggle] = useState(false);
     const [loader, setLoader] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [selectedUrl, setSelectedUrl] = useState("");
     const [analyticsData, setAnalyticsData] = useState([]);
 
@@ -31,6 +33,28 @@ const ShortenItem = ({ originalUrl, shortUrl, clickCount, createdDate }) => {
         }
         setAnalyticToggle(!analyticToggle);
     }
+
+    const deleteHandler = async () => {
+        if (!window.confirm("Are you sure you want to delete this short URL?")) {
+            return;
+        }
+        setDeleting(true);
+        try {
+            await api.delete(`/api/urls/${id}`, {
+                headers: {
+                    Authorization: "Bearer " + token,
+                },
+            });
+            toast.success("Short URL deleted successfully");
+            if (refetch) {
+                await refetch();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Failed to delete short URL");
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     const fetchMyShortUrl = async () => {
         setLoader(true);
@@ -131,6 +155,16 @@ const ShortenItem = ({ originalUrl, shortUrl, clickCount, createdDate }) => {
                 <button>Analytics</button>
                 <MdAnalytics className="text-md" />
           </div>
+
+          <button
+                type="button"
+                disabled={deleting}
+                onClick={deleteHandler}
+                className="flex cursor-pointer gap-1 items-center bg-slate-800 hover:bg-red-700 disabled:opacity-50 py-2 font-semibold shadow-md shadow-slate-500 px-5 rounded-md text-white transition-colors"
+            >
+                <span>{deleting ? "Deleting..." : "Delete"}</span>
+                <MdDelete className="text-md" />
+          </button>
           </div>
         </div>
     <React.Fragment>

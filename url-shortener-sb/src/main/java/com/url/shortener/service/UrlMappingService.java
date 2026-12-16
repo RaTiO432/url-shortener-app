@@ -7,14 +7,17 @@ import com.url.shortener.models.UrlMapping;
 import com.url.shortener.models.User;
 import com.url.shortener.repository.ClickEventRepository;
 import com.url.shortener.repository.UrlMappingRepository;
+import com.url.shortener.utils.Base62Encoder;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.AllArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.stream.Collectors;
 
 @Service
@@ -24,15 +27,28 @@ public class UrlMappingService {
     private UrlMappingRepository urlMappingRepository;
     private ClickEventRepository clickEventRepository;
 
+    @Transactional
     public UrlMappingDTO createShortUrl(String originalUrl, User user) {
-        String shortUrl = generateShortUrl();
         UrlMapping urlMapping = new UrlMapping();
         urlMapping.setOriginalUrl(originalUrl);
-        urlMapping.setShortUrl(shortUrl);
         urlMapping.setUser(user);
         urlMapping.setCreatedDate(LocalDateTime.now());
+
         UrlMapping savedUrlMapping = urlMappingRepository.save(urlMapping);
+        savedUrlMapping.setShortUrl(generateUniqueBase62Code(savedUrlMapping.getId()));
+        savedUrlMapping = urlMappingRepository.save(savedUrlMapping);
+
         return convertToDto(savedUrlMapping);
+    }
+
+    private String generateUniqueBase62Code(Long id) {
+        long candidateId = id;
+        String shortCode = Base62Encoder.encodeId(candidateId);
+        while (urlMappingRepository.existsByShortUrl(shortCode)) {
+            candidateId += 1_000_000L;
+            shortCode = Base62Encoder.encodeId(candidateId);
+        }
+        return shortCode;
     }
 
     private UrlMappingDTO convertToDto(UrlMapping urlMapping){
@@ -44,18 +60,6 @@ public class UrlMappingService {
         urlMappingDTO.setCreatedDate(urlMapping.getCreatedDate());
         urlMappingDTO.setUsername(urlMapping.getUser().getUsername());
         return urlMappingDTO;
-    }
-
-    private String generateShortUrl() {
-        String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-
-        Random random = new Random();
-        StringBuilder shortUrl = new StringBuilder(8);
-
-        for (int i = 0; i < 8; i++) {
-            shortUrl.append(characters.charAt(random.nextInt(characters.length())));
-        }
-        return shortUrl.toString();
     }
 
     public List<UrlMappingDTO> getUrlsByUser(User user) {
@@ -103,5 +107,17 @@ public class UrlMappingService {
         }
 
         return urlMapping;
+    }
+
+    @Transactional
+    public void deleteUrl(Long id, User user) {
+        UrlMapping urlMapping = urlMappingRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("URL not found with id: " + id));
+
+        if (!urlMapping.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("You do not have permission to delete this URL");
+        }
+
+        urlMappingRepository.delete(urlMapping);
     }
 }

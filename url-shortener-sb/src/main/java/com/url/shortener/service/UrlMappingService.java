@@ -10,22 +10,30 @@ import com.url.shortener.repository.UrlMappingRepository;
 import com.url.shortener.utils.Base62Encoder;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @AllArgsConstructor
 public class UrlMappingService {
 
+    private static final String CACHE_PREFIX = "shortUrls:";
+    private static final Duration CACHE_TTL = Duration.ofMinutes(30);
+
     private UrlMappingRepository urlMappingRepository;
     private ClickEventRepository clickEventRepository;
+    private StringRedisTemplate redisTemplate;
 
     @Transactional
     public UrlMappingDTO createShortUrl(String originalUrl, User user) {
@@ -93,20 +101,32 @@ public class UrlMappingService {
 
     }
 
-    public UrlMapping getOriginalUrl(String shortUrl) {
-        UrlMapping urlMapping = urlMappingRepository.findByShortUrl(shortUrl);
-        if (urlMapping != null) {
-            urlMapping.setClickCount(urlMapping.getClickCount() + 1);
-            urlMappingRepository.save(urlMapping);
+    public String resolveOriginalUrl(String shortUrl) {
+        String cacheKey = CACHE_PREFIX + shortUrl;
 
-            // Record Click Event
-            ClickEvent clickEvent = new ClickEvent();
-            clickEvent.setClickDate(LocalDateTime.now());
-            clickEvent.setUrlMapping(urlMapping);
-            clickEventRepository.save(clickEvent);
+        try {
+            String cachedUrl = redisTemplate.opsForValue().get(cacheKey);
+            if (cachedUrl != null) {
+                log.info("Cache HIT for shortUrl={}", shortUrl);
+                return cachedUrl;
+            }
+        } catch (RuntimeException e) {
+            log.warn("Redis GET failed for key={}, falling back to DB: {}", cacheKey, e.getMessage());
         }
 
-        return urlMapping;
+        log.info("Cache MISS for shortUrl={}, fetching from DB", shortUrl);
+        UrlMapping urlMapping = urlMappingRepository.findByShortUrl(shortUrl);
+        if (urlMapping == null) {
+            return null;
+        }
+
+        try {
+            redisTemplate.opsForValue().set(cacheKey, urlMapping.getOriginalUrl(), CACHE_TTL);
+        } catch (RuntimeException e) {
+            log.warn("Redis SET failed for key={}: {}", cacheKey, e.getMessage());
+        }
+
+        return urlMapping.getOriginalUrl();
     }
 
     @Transactional
@@ -119,5 +139,11 @@ public class UrlMappingService {
         }
 
         urlMappingRepository.delete(urlMapping);
+
+        try {
+            redisTemplate.delete(CACHE_PREFIX + urlMapping.getShortUrl());
+        } catch (RuntimeException e) {
+            log.warn("Redis DELETE failed for key={}: {}", urlMapping.getShortUrl(), e.getMessage());
+        }
     }
 }

@@ -17,6 +17,16 @@ spring:
       hibernate:
         dialect: ${DATABASE_DIALECT}
 
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      username: ${REDIS_USERNAME:default}
+      password: ${REDIS_PASSWORD}
+      timeout: 2s
+      ssl:
+        enabled: ${REDIS_SSL:false}
+
   security:
     oauth2:
       client:

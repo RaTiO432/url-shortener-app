@@ -44,8 +44,9 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             return;
         }
 
-        User user = userRepository.findByEmail(email)
-                .orElseGet(() -> createGoogleUser(email, oAuth2User.getAttribute("name")));
+        String normalizedEmail = email.trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseGet(() -> createGoogleUser(normalizedEmail, oAuth2User.getAttribute("name")));
 
         UserDetailsImpl userDetails = UserDetailsImpl.build(user);
         String jwt = jwtUtils.generateToken(userDetails);
@@ -69,12 +70,14 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         return userRepository.save(newUser);
     }
 
-    // JwtUtils and UserDetailsServiceImpl identify users by username, so Google users need a unique one.
     private String generateUniqueUsername(String email, String name) {
         String rawBase = (name != null && !name.isBlank()) ? name : email.substring(0, email.indexOf('@'));
         String sanitized = rawBase.toLowerCase().replaceAll("[^a-z0-9_]", "");
         if (sanitized.isBlank()) {
             sanitized = "user";
+        }
+        if (sanitized.length() > 30) {
+            sanitized = sanitized.substring(0, 30);
         }
 
         String candidate = sanitized;

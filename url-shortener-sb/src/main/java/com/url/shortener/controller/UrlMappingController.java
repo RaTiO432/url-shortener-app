@@ -1,11 +1,13 @@
 package com.url.shortener.controller;
 
 import com.url.shortener.dtos.ClickEventDTO;
+import com.url.shortener.dtos.ShortenUrlRequest;
 import com.url.shortener.dtos.UrlMappingDTO;
 import com.url.shortener.models.User;
 import com.url.shortener.service.UrlMappingService;
 import com.url.shortener.service.UserService;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,9 +31,9 @@ public class UrlMappingController {
 
     @PostMapping("/shorten")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<UrlMappingDTO> createShortUrl(@RequestBody Map<String, String> request,
+    public ResponseEntity<UrlMappingDTO> createShortUrl(@Valid @RequestBody ShortenUrlRequest request,
                                                         Principal principal){
-        String originalUrl = request.get("originalUrl");
+        String originalUrl = request.getOriginalUrl();
         User user = userService.findByUsername(principal.getName());
         UrlMappingDTO urlMappingDTO = urlMappingService.createShortUrl(originalUrl, user);
         return ResponseEntity.ok(urlMappingDTO);
@@ -49,26 +51,42 @@ public class UrlMappingController {
 
     @GetMapping("/analytics/{shortUrl}")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<List<ClickEventDTO>> getUrlAnalytics(@PathVariable String shortUrl,
-                                                               @RequestParam("startDate") String startDate,
-                                                               @RequestParam("endDate") String endDate){
+    public ResponseEntity<?> getUrlAnalytics(@PathVariable String shortUrl,
+                                             @RequestParam("startDate") String startDate,
+                                             @RequestParam("endDate") String endDate,
+                                             Principal principal){
         DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
         LocalDateTime start = LocalDateTime.parse(startDate, formatter);
         LocalDateTime end = LocalDateTime.parse(endDate, formatter);
-        List<ClickEventDTO> clickEventDTOS = urlMappingService.getClickEventsByDate(shortUrl, start, end);
-        return ResponseEntity.ok(clickEventDTOS);
+        if (start.isAfter(end)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "startDate must not be after endDate"));
+        }
+
+        try {
+            User user = userService.findByUsername(principal.getName());
+            List<ClickEventDTO> clickEventDTOS = urlMappingService.getClickEventsByDate(shortUrl, user, start, end);
+            return ResponseEntity.ok(clickEventDTOS);
+        } catch (EntityNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        }
     }
 
 
     @GetMapping("/totalClicks")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<Map<LocalDate, Long>> getTotalClicksByDate(Principal principal,
-                                                                     @RequestParam("startDate") String startDate,
-                                                                     @RequestParam("endDate") String endDate){
+    public ResponseEntity<?> getTotalClicksByDate(Principal principal,
+                                                  @RequestParam("startDate") String startDate,
+                                                  @RequestParam("endDate") String endDate){
         DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE;
-        User user = userService.findByUsername(principal.getName());
         LocalDate start = LocalDate.parse(startDate, formatter);
         LocalDate end = LocalDate.parse(endDate, formatter);
+        if (start.isAfter(end)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "startDate must not be after endDate"));
+        }
+
+        User user = userService.findByUsername(principal.getName());
         Map<LocalDate, Long> totalClicks = urlMappingService.getTotalClicksByUserAndDate(user, start, end);
         return ResponseEntity.ok(totalClicks);
     }

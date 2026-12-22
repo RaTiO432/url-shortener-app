@@ -257,15 +257,3 @@ url-shortener-project-main/
 ├── ROADMAP.md
 └── README.md
 ```
-
-## Future Improvements
-
-- Custom short URL aliases.
-- Expiration dates for shortened URLs.
-- More detailed analytics and visualizations.
-- QR code generation.
-- Improved monitoring and application observability.
-
----
-
-**Linklet** – Making long URLs shorter and easier to share.

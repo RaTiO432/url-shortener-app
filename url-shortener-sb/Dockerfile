@@ -5,19 +5,16 @@ FROM eclipse-temurin:23-jdk AS build
 WORKDIR /app
 
 # Copy the Maven wrapper and pom.xml
-COPY mvnw ./
+COPY mvnw pom.xml ./
 COPY .mvn/ .mvn/
 
 # Ensure the Maven wrapper is executable
 RUN chmod +x mvnw
 
-# Copy the pom.xml and install dependencies
-COPY pom.xml ./
-RUN ./mvnw dependency:go-offline
-
 # Copy the source code and build the application
 COPY src ./src
 RUN ./mvnw clean package -DskipTests
+RUN rm -f ./src/main/resources/application-local.yml
 
 # Use a Java 23 runtime image to run the application
 FROM eclipse-temurin:23-jre

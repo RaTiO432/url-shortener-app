@@ -227,27 +227,34 @@ The frontend communicates with the deployed backend through the `VITE_BACKEND_UR
 ## Project Structure
 
 ```text
-url-shortener-app/
-│
-├── url-shortener-react/
-│   ├── public/
-│   ├── src/
-│   │   ├── api/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   └── ...
-│   ├── package.json
-│   └── vite.config.js
-│
-├── url-shortener-sb/
-│   ├── src/
-│   │   └── main/
-│   │       ├── java/
-│   │       └── resources/
-│   ├── Dockerfile
+url-shortener-project-main/
+├── url-shortener-sb/               # Spring Boot backend
+│   ├── Dockerfile                  # Multi-stage JDK -> JRE Docker build
+│   ├── .dockerignore
 │   ├── pom.xml
-│   └── mvnw
-│
+│   └── src/main/
+│       ├── java/com/url/shortener/
+│       │   ├── controller/         # AuthController, UrlMappingController, RedirectController
+│       │   ├── dtos/               # LoginRequest, RegisterRequest, ShortenUrlRequest, DTOs
+│       │   ├── models/             # User, UrlMapping, ClickEvent
+│       │   ├── repository/         # JPA repositories
+│       │   ├── security/           # WebSecurityConfig, WebConfig, JWT & OAuth2 handlers
+│       │   ├── service/            # UserService, UrlMappingService, ClickTrackingService
+│       │   └── utils/              # Base62Encoder
+│       └── resources/
+│           └── application.yml     # Environment-driven configuration
+├── url-shortener-react/            # React + Vite frontend
+│   ├── public/
+│   │   ├── _redirects              # Netlify SPA routing fallback
+│   │   └── favicon.svg
+│   └── src/
+│       ├── api/                    # Axios instance & JWT/401 interceptors
+│       ├── components/             # UI primitives, layout, auth, and dashboard components
+│       ├── contextApi/             # Auth token state & expiration check
+│       ├── hooks/                  # React Query hooks
+│       ├── pages/                  # Landing, About, Auth, Dashboard, Links, Redirect, Error
+│       └── utils/                  # Date range & subdomain routing helpers
+├── ROADMAP.md
 └── README.md
 ```
 
